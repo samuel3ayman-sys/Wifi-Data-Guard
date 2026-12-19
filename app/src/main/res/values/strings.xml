@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Wi-Fi Data Guard</string>
+    <string name="accessibility_desc">Used only when your Wi-Fi limit is reached: opens the Wi-Fi panel and switches Wi-Fi off for you. It does not read or store anything.</string>
+    <!-- AdMob: these are Google's TEST ids. Replace with your own before release. -->
+    <string name="admob_app_id" translatable="false">ca-app-pub-3940256099942544~3347511713</string>
+    <string name="admob_banner_id" translatable="false">ca-app-pub-3940256099942544/6300978111</string>
+</resources>

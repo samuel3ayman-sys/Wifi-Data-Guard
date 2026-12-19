@@ -1,0 +1,12 @@
+*.zip
+*.py
+*.apk
+/keys
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+*.jks
+*.keystore
+*.md
