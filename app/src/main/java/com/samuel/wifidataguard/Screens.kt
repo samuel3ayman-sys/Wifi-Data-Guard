@@ -12,6 +12,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -191,7 +192,9 @@ fun DashboardScreen() {
             }
         }
 
-        UsageSection(u, s, exact, tick)
+        ChartCard(u, s, exact, tick)
+
+        TopAppsCard(exact, tick)
 
         BannerAd()
     }
@@ -258,174 +261,96 @@ private fun UsageRing(usedMB: Double, s: AppSettings, status: Status) {
     }
 }
 
-// ------------------------------------------------------------------ usage chart + top apps
+// ------------------------------------------------------------------ range selection (one per card)
 
-private fun buildData(
-    ctx: android.content.Context,
-    mode: Int,
-    dayStr: String,
-    monthStr: String,
-    fromStr: String,
-    toStr: String,
-    u: UsageState,
-    exact: Boolean,
-): ChartData {
-    val now = System.currentTimeMillis()
-    val today = LocalDate.now()
-    return when (mode) {
-        1 -> {
-            val d = LocalDate.parse(dayStr)
-            Insights.load(ctx, Insights.dayBars(ctx, d), UsageEngine.dayStartMillis(d), UsageEngine.dayStartMillis(d.plusDays(1)))
-        }
-        2 -> {
-            val ym = YearMonth.parse(monthStr)
-            Insights.load(
-                ctx, Insights.monthBars(ctx, ym),
-                UsageEngine.dayStartMillis(ym.atDay(1)), UsageEngine.dayStartMillis(ym.plusMonths(1).atDay(1))
+class RangeState(initialMode: Int = 0) {
+    /** 0 = last 7 days, 1 = one day, 2 = one month, 3 = custom dates */
+    var mode by mutableIntStateOf(initialMode)
+    var day by mutableStateOf(LocalDate.now())
+    var month by mutableStateOf(YearMonth.now())
+    var fromDay by mutableStateOf(LocalDate.now().minusDays(13))
+    var toDay by mutableStateOf(LocalDate.now())
+
+    val key: String get() = "$mode|$day|$month|$fromDay|$toDay"
+
+    /** start and end of the selected period, in milliseconds */
+    fun bounds(): Pair<Long, Long> {
+        val now = System.currentTimeMillis()
+        return when (mode) {
+            1 -> Pair(UsageEngine.dayStartMillis(day), UsageEngine.dayStartMillis(day.plusDays(1)))
+            2 -> Pair(
+                UsageEngine.dayStartMillis(month.atDay(1)),
+                UsageEngine.dayStartMillis(month.plusMonths(1).atDay(1))
             )
-        }
-        3 -> {
-            val a = LocalDate.parse(fromStr)
-            val b = LocalDate.parse(toStr)
-            val from = if (a.isAfter(b)) b else a
-            val to = if (a.isAfter(b)) a else b
-            Insights.load(ctx, Insights.dayRangeBars(ctx, from, to), UsageEngine.dayStartMillis(from), UsageEngine.dayStartMillis(to.plusDays(1)))
-        }
-        else -> {
-            val days = (u.history + (u.day to u.bytes)).filter { it.first.isNotEmpty() }.takeLast(7)
-            val bars = days.map { (d, b) -> Bar(if (d == u.day) tr("Today", "اليوم") else dayLabel(d), b, d) }
-            val apps = if (exact) Insights.topApps(ctx, UsageEngine.dayStartMillis(today.minusDays(6)), now + 60_000L) else emptyList()
-            ChartData(bars, bars.sumOf { it.bytes }, apps)
+            3 -> {
+                val a = if (fromDay.isAfter(toDay)) toDay else fromDay
+                val b = if (fromDay.isAfter(toDay)) fromDay else toDay
+                Pair(UsageEngine.dayStartMillis(a), UsageEngine.dayStartMillis(b.plusDays(1)))
+            }
+            else -> Pair(UsageEngine.dayStartMillis(LocalDate.now().minusDays(6)), now + 60_000L)
         }
     }
 }
 
+private val RangeSaver = listSaver<RangeState, String>(
+    save = { listOf(it.mode.toString(), it.day.toString(), it.month.toString(), it.fromDay.toString(), it.toDay.toString()) },
+    restore = { v ->
+        RangeState(v[0].toInt()).also {
+            it.day = LocalDate.parse(v[1])
+            it.month = YearMonth.parse(v[2])
+            it.fromDay = LocalDate.parse(v[3])
+            it.toDay = LocalDate.parse(v[4])
+        }
+    },
+)
+
+@Composable
+private fun rememberRangeState(): RangeState = rememberSaveable(saver = RangeSaver) { RangeState(0) }
+
+/** the day / week / month / custom selector (each card has its own) */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun UsageSection(u: UsageState, s: AppSettings, exact: Boolean, tick: Int) {
-    val ctx = LocalContext.current
-    var mode by rememberSaveable { mutableIntStateOf(0) } // 0 = 7 days, 1 = day, 2 = month, 3 = custom
-    var dayStr by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
-    var monthStr by rememberSaveable { mutableStateOf(YearMonth.now().toString()) }
-    var fromStr by rememberSaveable { mutableStateOf(LocalDate.now().minusDays(13).toString()) }
-    var toStr by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
+private fun RangeControls(r: RangeState) {
     var picker by remember { mutableIntStateOf(0) } // 1 = day picker, 2 = range picker
-    var selected by remember { mutableIntStateOf(-1) }
-    var data by remember { mutableStateOf<ChartData?>(null) }
-    var loading by remember { mutableStateOf(false) }
-
-    val needsAccess = mode != 0 && !exact
-    val key = listOf(mode, dayStr, monthStr, fromStr, toStr, tick, exact, u.bytes / 20_000_000L, s.language).joinToString("|")
-    LaunchedEffect(key) {
-        if (needsAccess) {
-            data = null
-        } else {
-            loading = true
-            data = try {
-                withContext(Dispatchers.IO) { buildData(ctx, mode, dayStr, monthStr, fromStr, toStr, u, exact) }
-            } catch (_: Exception) {
-                null
-            }
-            loading = false
-        }
-        selected = -1
-    }
-
+    val today = LocalDate.now()
     val dateFmt = DateTimeFormatter.ofPattern("d MMM yyyy", Lang.locale())
     val monthFmt = DateTimeFormatter.ofPattern("MMMM yyyy", Lang.locale())
-    val today = LocalDate.now()
 
-    SectionCard {
-        Text(tr("Usage", "الاستهلاك"), color = Pal.Text, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-        ChoiceChips(
-            options = listOf(
-                tr("7 days", "7 أيام") to 0,
-                tr("Day", "يوم") to 1,
-                tr("Month", "شهر") to 2,
-                tr("Custom", "مخصص") to 3,
-            ),
-            selected = mode,
-            onSelect = { mode = it },
+    ChoiceChips(
+        options = listOf(
+            tr("7 days", "7 أيام") to 0,
+            tr("Day", "يوم") to 1,
+            tr("Month", "شهر") to 2,
+            tr("Custom", "مخصص") to 3,
+        ),
+        selected = r.mode,
+        onSelect = { r.mode = it },
+    )
+
+    when (r.mode) {
+        1 -> NavRow(
+            label = r.day.format(dateFmt),
+            canNext = r.day.isBefore(today),
+            onPrev = { r.day = r.day.minusDays(1) },
+            onNext = { r.day = r.day.plusDays(1) },
+            onTap = { picker = 1 },
         )
-
-        when (mode) {
-            1 -> {
-                val d = LocalDate.parse(dayStr)
-                NavRow(
-                    label = d.format(dateFmt),
-                    canNext = d.isBefore(today),
-                    onPrev = { dayStr = d.minusDays(1).toString() },
-                    onNext = { dayStr = d.plusDays(1).toString() },
-                    onTap = { picker = 1 },
-                )
-            }
-            2 -> {
-                val ym = YearMonth.parse(monthStr)
-                NavRow(
-                    label = ym.format(monthFmt),
-                    canNext = ym.isBefore(YearMonth.now()),
-                    onPrev = { monthStr = ym.minusMonths(1).toString() },
-                    onNext = { monthStr = ym.plusMonths(1).toString() },
-                    onTap = null,
-                )
-            }
-            3 -> {
-                val a = LocalDate.parse(fromStr)
-                val b = LocalDate.parse(toStr)
-                OutlinedButton(
-                    onClick = { picker = 2 },
-                    modifier = Modifier.fillMaxWidth(),
-                ) { Text("${a.format(dateFmt)}  \u2013  ${b.format(dateFmt)}", color = Pal.Text) }
-            }
-        }
-
-        if (needsAccess) {
-            Text(
-                tr(
-                    "Allow Usage access to see other dates and the top apps.",
-                    "اسمح بالوصول إلى الاستخدام لعرض تواريخ أخرى وأكثر التطبيقات استهلاكاً."
-                ),
-                color = Pal.Muted, fontSize = 13.sp,
-            )
-            Button(
-                onClick = {
-                    Permissions.all(ctx).firstOrNull { !it.granted && it.title == tr("Usage access", "الوصول إلى الاستخدام") }?.fix?.invoke(ctx)
-                },
-                colors = ButtonDefaults.buttonColors(containerColor = Pal.Cyan, contentColor = Pal.OnAccent),
-            ) { Text(tr("Allow", "السماح")) }
-        } else {
-            val d = data
-            if (d == null || loading) {
-                Text(tr("Loading...", "جارٍ التحميل..."), color = Pal.Muted, fontSize = 13.sp)
-            }
-            if (d != null) {
-                val sel = d.bars.getOrNull(selected)
-                Text(
-                    if (sel != null) "${sel.detail}  \u2022  ${formatShort(sel.bytes)}"
-                    else tr("Total: ", "الإجمالي: ") + formatShort(d.total),
-                    color = Pal.Text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
-                )
-                BarChart(d.bars, s, colorByLimit = mode != 1, selected = selected, onSelect = { selected = if (selected == it) -1 else it })
-
-                Text(tr("Top 5 apps", "أكثر 5 تطبيقات استهلاكاً"), color = Pal.Text, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                if (!exact) {
-                    Text(
-                        tr("Allow Usage access to see the top apps.", "اسمح بالوصول إلى الاستخدام لعرض أكثر التطبيقات استهلاكاً."),
-                        color = Pal.Muted, fontSize = 13.sp,
-                    )
-                } else if (d.apps.isEmpty()) {
-                    Text(tr("No data for this period.", "لا توجد بيانات لهذه الفترة."), color = Pal.Muted, fontSize = 13.sp)
-                } else {
-                    val top = d.apps.first().bytes.toFloat().coerceAtLeast(1f)
-                    d.apps.forEach { AppRow(it, it.bytes / top) }
-                }
-            }
-        }
+        2 -> NavRow(
+            label = r.month.format(monthFmt),
+            canNext = r.month.isBefore(YearMonth.now()),
+            onPrev = { r.month = r.month.minusMonths(1) },
+            onNext = { r.month = r.month.plusMonths(1) },
+            onTap = null,
+        )
+        3 -> OutlinedButton(
+            onClick = { picker = 2 },
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text("${r.fromDay.format(dateFmt)}  \u2013  ${r.toDay.format(dateFmt)}", color = Pal.Text) }
     }
 
     if (picker == 1) {
         val st = rememberDatePickerState(
-            initialSelectedDateMillis = LocalDate.parse(dayStr).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+            initialSelectedDateMillis = r.day.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
         )
         DatePickerDialog(
             onDismissRequest = { picker = 0 },
@@ -434,7 +359,7 @@ private fun UsageSection(u: UsageState, s: AppSettings, exact: Boolean, tick: In
                     val ms = st.selectedDateMillis
                     if (ms != null) {
                         val d = fromPickerMillis(ms)
-                        dayStr = (if (d.isAfter(today)) today else d).toString()
+                        r.day = if (d.isAfter(today)) today else d
                     }
                     picker = 0
                 }) { Text(tr("OK", "موافق")) }
@@ -444,8 +369,8 @@ private fun UsageSection(u: UsageState, s: AppSettings, exact: Boolean, tick: In
     }
     if (picker == 2) {
         val st = rememberDateRangePickerState(
-            initialSelectedStartDateMillis = LocalDate.parse(fromStr).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
-            initialSelectedEndDateMillis = LocalDate.parse(toStr).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+            initialSelectedStartDateMillis = r.fromDay.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+            initialSelectedEndDateMillis = r.toDay.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
         )
         DatePickerDialog(
             onDismissRequest = { picker = 0 },
@@ -454,16 +379,150 @@ private fun UsageSection(u: UsageState, s: AppSettings, exact: Boolean, tick: In
                     val a = st.selectedStartDateMillis
                     val b = st.selectedEndDateMillis
                     if (a != null) {
-                        val from = fromPickerMillis(a)
-                        val to = if (b != null) fromPickerMillis(b) else from
-                        fromStr = (if (from.isAfter(today)) today else from).toString()
-                        toStr = (if (to.isAfter(today)) today else to).toString()
+                        val f = fromPickerMillis(a)
+                        val e = if (b != null) fromPickerMillis(b) else f
+                        r.fromDay = if (f.isAfter(today)) today else f
+                        r.toDay = if (e.isAfter(today)) today else e
                     }
                     picker = 0
                 }) { Text(tr("OK", "موافق")) }
             },
             dismissButton = { TextButton(onClick = { picker = 0 }) { Text(tr("Cancel", "إلغاء")) } },
         ) { DateRangePicker(state = st, modifier = Modifier.height(500.dp)) }
+    }
+}
+
+@Composable
+private fun AllowUsageAccessNote(ctx: android.content.Context, text: String) {
+    Text(text, color = Pal.Muted, fontSize = 13.sp)
+    Button(
+        onClick = {
+            Permissions.all(ctx).firstOrNull { !it.granted && it.title == tr("Usage access", "الوصول إلى الاستخدام") }?.fix?.invoke(ctx)
+        },
+        colors = ButtonDefaults.buttonColors(containerColor = Pal.Cyan, contentColor = Pal.OnAccent),
+    ) { Text(tr("Allow", "السماح")) }
+}
+
+private fun buildBars(
+    ctx: android.content.Context,
+    mode: Int,
+    day: LocalDate,
+    month: YearMonth,
+    fromD: LocalDate,
+    toD: LocalDate,
+    u: UsageState,
+): List<Bar> = when (mode) {
+    1 -> Insights.dayBars(ctx, day)
+    2 -> Insights.monthBars(ctx, month)
+    3 -> {
+        val a = if (fromD.isAfter(toD)) toD else fromD
+        val b = if (fromD.isAfter(toD)) fromD else toD
+        Insights.dayRangeBars(ctx, a, b)
+    }
+    else -> {
+        val days = (u.history + Pair(u.day, u.bytes)).filter { it.first.isNotEmpty() }.takeLast(7)
+        days.map { (d, bytes) -> Bar(if (d == u.day) tr("Today", "اليوم") else dayLabel(d), bytes, d) }
+    }
+}
+
+// ------------------------------------------------------------------ card 1: consumption chart
+
+@Composable
+private fun ChartCard(u: UsageState, s: AppSettings, exact: Boolean, tick: Int) {
+    val ctx = LocalContext.current
+    val r = rememberRangeState()
+    var selected by remember { mutableIntStateOf(-1) }
+    var bars by remember { mutableStateOf<List<Bar>?>(null) }
+    var loading by remember { mutableStateOf(false) }
+
+    val mode = r.mode
+    val day = r.day
+    val month = r.month
+    val fromD = r.fromDay
+    val toD = r.toDay
+    val needsAccess = mode != 0 && !exact
+    val key = listOf(r.key, tick, exact, u.bytes / 20_000_000L, s.language).joinToString("|")
+    LaunchedEffect(key) {
+        if (needsAccess) {
+            bars = null
+        } else {
+            loading = true
+            bars = try {
+                withContext(Dispatchers.IO) { buildBars(ctx, mode, day, month, fromD, toD, u) }
+            } catch (_: Exception) {
+                null
+            }
+            loading = false
+        }
+        selected = -1
+    }
+
+    SectionCard {
+        Text(tr("Usage", "الاستهلاك"), color = Pal.Text, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+        RangeControls(r)
+
+        if (needsAccess) {
+            AllowUsageAccessNote(ctx, tr("Allow Usage access to see other dates.", "اسمح بالوصول إلى الاستخدام لعرض تواريخ أخرى."))
+        } else {
+            val list = bars
+            if (list == null || loading) {
+                Text(tr("Loading...", "جارٍ التحميل..."), color = Pal.Muted, fontSize = 13.sp)
+            }
+            if (list != null) {
+                val sel = list.getOrNull(selected)
+                Text(
+                    if (sel != null) "${sel.detail}  \u2022  ${formatShort(sel.bytes)}"
+                    else tr("Total: ", "الإجمالي: ") + formatShort(list.sumOf { it.bytes }),
+                    color = Pal.Text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
+                )
+                BarChart(list, s, colorByLimit = mode != 1, selected = selected, onSelect = { selected = if (selected == it) -1 else it })
+            }
+        }
+    }
+}
+
+// ------------------------------------------------------------------ card 2: top 5 apps
+
+@Composable
+private fun TopAppsCard(exact: Boolean, tick: Int) {
+    val ctx = LocalContext.current
+    val r = rememberRangeState()
+    var apps by remember { mutableStateOf<List<AppUsage>?>(null) }
+    var loading by remember { mutableStateOf(false) }
+
+    val bounds = r.bounds()
+    val key = listOf(r.key, tick, exact).joinToString("|")
+    LaunchedEffect(key) {
+        if (!exact) {
+            apps = null
+        } else {
+            loading = true
+            apps = try {
+                withContext(Dispatchers.IO) { Insights.topApps(ctx, bounds.first, bounds.second) }
+            } catch (_: Exception) {
+                null
+            }
+            loading = false
+        }
+    }
+
+    SectionCard {
+        Text(tr("Top 5 apps", "أكثر 5 تطبيقات استهلاكاً"), color = Pal.Text, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+        RangeControls(r)
+
+        if (!exact) {
+            AllowUsageAccessNote(ctx, tr("Allow Usage access to see the top apps.", "اسمح بالوصول إلى الاستخدام لعرض أكثر التطبيقات استهلاكاً."))
+        } else {
+            val list = apps
+            if (list == null || loading) {
+                Text(tr("Loading...", "جارٍ التحميل..."), color = Pal.Muted, fontSize = 13.sp)
+            } else if (list.isEmpty()) {
+                Text(tr("No data for this period.", "لا توجد بيانات لهذه الفترة."), color = Pal.Muted, fontSize = 13.sp)
+            } else {
+                val top = list.first().bytes.toFloat().coerceAtLeast(1f)
+                list.forEach { AppRow(it, it.bytes / top) }
+            }
+        }
     }
 }
 

@@ -4,6 +4,7 @@ import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
@@ -17,6 +18,34 @@ data class PermStatus(
 )
 
 object Permissions {
+    /**
+     * Can the app switch Wi-Fi by itself? This is the same call the limit uses, made with the Wi-Fi
+     * already in its current state, so it changes nothing. It returns false when the phone
+     * (for example the "Change Wi-Fi connectivity" / "Wi-Fi control" permission) refuses it.
+     */
+    @Suppress("DEPRECATION")
+    fun wifiChangeAllowed(ctx: Context): Boolean {
+        return try {
+            val wm = ctx.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+            wm.setWifiEnabled(wm.isWifiEnabled)
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /** Opens the page where the permission is switched on (the phone's own editor when it has one). */
+    fun openAppPermissions(c: Context) {
+        try {
+            val i = Intent("miui.intent.action.APP_PERM_EDITOR")
+                .setClassName("com.miui.securitycenter", "com.miui.permcenter.permissions.PermissionsEditorActivity")
+                .putExtra("extra_pkgname", c.packageName)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            c.startActivity(i)
+        } catch (_: Exception) {
+            openAppDetails(c)
+        }
+    }
+
     fun openAppDetails(c: Context) {
         launch(c, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${c.packageName}")))
     }
@@ -37,6 +66,8 @@ object Permissions {
 
     fun all(ctx: Context): List<PermStatus> {
         val list = mutableListOf<PermStatus>()
+        val s = Store.settings.value
+        val usesDirect = s.stopMethod == METHOD_DIRECT || (s.fallback && s.stopMethod != METHOD_NONE)
 
         list += PermStatus(
             tr("Usage access", "الوصول إلى الاستخدام"),
@@ -70,6 +101,17 @@ object Permissions {
             Settings.canDrawOverlays(ctx)
         ) { c ->
             launch(c, Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${c.packageName}")))
+        }
+
+        if (usesDirect) {
+            list += PermStatus(
+                tr("Change Wi-Fi connectivity", "تغيير اتصال الواي فاي"),
+                tr(
+                    "Recommended: lets the app switch Wi-Fi off by itself at the limit. Without it the app can only open the Wi-Fi panel.",
+                    "موصى به: يسمح للتطبيق بإطفاء الواي فاي تلقائياً عند الحد. بدونه يستطيع التطبيق فتح لوحة الواي فاي فقط."
+                ),
+                wifiChangeAllowed(ctx)
+            ) { c -> openAppPermissions(c) }
         }
 
         val pm = ctx.getSystemService(PowerManager::class.java)

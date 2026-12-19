@@ -79,16 +79,9 @@ object Alerts {
         val blocked = BlockState.active.value
         val used = formatMB(usedMB)
         val limit = formatMB(s.maxMB.toDouble())
-        val big = tr("Wi-Fi today: $used\nWarning at ${formatMB(s.warnMB.toDouble())} \u2022 Limit $limit",
-            "الواي فاي اليوم: $used\nالتحذير عند ${formatMB(s.warnMB.toDouble())} \u2022 الحد $limit")
         val b = NotificationCompat.Builder(ctx, CH_MONITOR)
             .setSmallIcon(R.drawable.ic_stat_wifi)
             .setContentTitle(if (blocked) tr("Internet blocked", "الإنترنت محظور") else "$used / $limit")
-            .setContentText(
-                if (blocked) tr("Tap Unblock to restore", "اضغط إلغاء الحظر للاستعادة")
-                else tr("Wi-Fi today", "واي فاي اليوم")
-            )
-            .setStyle(NotificationCompat.BigTextStyle().bigText(big))
             .setProgress(s.maxMB, usedMB.toInt().coerceIn(0, s.maxMB), false)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -96,6 +89,7 @@ object Alerts {
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setContentIntent(open)
+        if (blocked) b.setContentText(tr("Tap Unblock to restore", "اضغط إلغاء الحظر للاستعادة"))
         if (blocked) {
             val stop = PendingIntent.getService(
                 ctx, 5,

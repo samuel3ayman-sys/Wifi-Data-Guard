@@ -66,6 +66,7 @@ fun ActionScreen() {
     val overlayOk = remember(tick) { OverlayAlert.canShow(ctx) }
     val accessOk = remember(tick) { WifiAccessibilityService.isEnabled(ctx) }
     val vpnOk = remember(tick, vpnTick) { BlockVpnService.consentIntent(ctx) == null }
+    val directOk = remember(tick) { Permissions.wifiChangeAllowed(ctx) }
 
     var pendingLevel by remember { mutableIntStateOf(Alerts.LEVEL_WARN) }
     var soundDialog by remember { mutableIntStateOf(0) } // 0 = closed, 1 = warning, 2 = limit
@@ -213,8 +214,10 @@ fun ActionScreen() {
                     "Switches Wi-Fi off directly, no taps needed. Needs the \"Wi-Fi control\" permission to be allowed.",
                     "يطفئ الواي فاي مباشرة دون أي ضغطات. يحتاج السماح بصلاحية \"التحكم في الواي فاي\"."
                 ),
-                actionLabel = tr("Test", "اختبار"),
-                onAction = { Enforcer.testDirect(ctx) },
+                status = if (directOk) tr("Allowed", "مسموح") else tr("Needs \"Change Wi-Fi connectivity\" permission", "يحتاج صلاحية \"تغيير اتصال الواي فاي\""),
+                statusColor = if (directOk) Pal.Green else Pal.Amber,
+                actionLabel = if (directOk) tr("Test", "اختبار") else tr("Allow", "السماح"),
+                onAction = { if (directOk) Enforcer.testDirect(ctx) else Permissions.openAppPermissions(ctx) },
                 onSelect = { Store.updateSettings { it.copy(stopMethod = METHOD_DIRECT) } },
             )
             MethodRow(

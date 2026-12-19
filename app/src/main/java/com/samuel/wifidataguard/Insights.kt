@@ -17,9 +17,6 @@ data class Bar(val label: String, val bytes: Long, val detail: String)
 /** one row of the "top apps" list */
 data class AppUsage(val label: String, val pkg: String?, val bytes: Long, val icon: ImageBitmap?)
 
-/** everything shown under the range selector */
-data class ChartData(val bars: List<Bar>, val total: Long, val apps: List<AppUsage>)
-
 object Insights {
     private fun zone(): ZoneId = ZoneId.systemDefault()
 
@@ -109,10 +106,5 @@ object Insights {
             merged[key] = if (old == null) AppUsage(label, pkg, b, icon) else old.copy(bytes = old.bytes + b)
         }
         return merged.values.sortedByDescending { it.bytes }.take(n)
-    }
-
-    fun load(ctx: Context, bars: List<Bar>, start: Long, end: Long): ChartData {
-        val apps = topApps(ctx, start, end)
-        return ChartData(bars, bars.sumOf { it.bytes }, apps)
     }
 }
