@@ -1,11 +1,12 @@
 package com.samuel.wifidataguard
 
+import android.app.AppOpsManager
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.net.wifi.WifiManager
 import android.os.Build
+import android.os.Process
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.core.app.NotificationManagerCompat
@@ -18,23 +19,31 @@ data class PermStatus(
 )
 
 object Permissions {
-    /**
-     * Can the app switch Wi-Fi by itself? This is the same call the limit uses, made with the Wi-Fi
-     * already in its current state, so it changes nothing. It returns false when the phone
-     * (for example the "Change Wi-Fi connectivity" / "Wi-Fi control" permission) refuses it.
-     */
     @Suppress("DEPRECATION")
-    fun wifiChangeAllowed(ctx: Context): Boolean {
+    private fun appOpAllowed(ctx: Context): Boolean {
         return try {
-            val wm = ctx.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
-            wm.setWifiEnabled(wm.isWifiEnabled)
+            val ops = ctx.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
+            val mode = ops.checkOpNoThrow("android:change_wifi_state", Process.myUid(), ctx.packageName)
+            mode == AppOpsManager.MODE_ALLOWED || mode == AppOpsManager.MODE_DEFAULT
         } catch (_: Exception) {
-            false
+            true
         }
+    }
+
+    /**
+     * Can the app switch Wi-Fi off by itself? This only READS what is known (the result of the last
+     * real attempt or Test, and the phone's permission record). It never touches Wi-Fi, so it can
+     * never make the phone show a permission pop-up.
+     */
+    fun wifiChangeAllowed(ctx: Context): Boolean = when (Store.directState) {
+        1 -> true
+        -1 -> false
+        else -> appOpAllowed(ctx)
     }
 
     /** Opens the page where the permission is switched on (the phone's own editor when it has one). */
     fun openAppPermissions(c: Context) {
+        Store.directState = 0 // assume it will be allowed now; the next real attempt or Test shows the truth
         try {
             val i = Intent("miui.intent.action.APP_PERM_EDITOR")
                 .setClassName("com.miui.securitycenter", "com.miui.permcenter.permissions.PermissionsEditorActivity")

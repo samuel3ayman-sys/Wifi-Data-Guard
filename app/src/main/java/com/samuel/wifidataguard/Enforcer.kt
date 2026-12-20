@@ -103,8 +103,9 @@ object Enforcer {
         } catch (e: Exception) {
             false
         }
-        if (!accepted) return false
-        return waitWifiOff(wm, 4000)
+        val ok = accepted && waitWifiOff(wm, 4000)
+        Store.directState = if (ok) 1 else -1
+        return ok
     }
 
     private suspend fun tryAccessibility(app: Context, wm: WifiManager): Boolean {

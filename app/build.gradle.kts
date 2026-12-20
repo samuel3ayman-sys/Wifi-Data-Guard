@@ -4,8 +4,8 @@ plugins {
 }
 
 // change the version here only: it is used for the app, the About page and the APK file name
-val appVersionName = "1.4.2"
-val appVersionCode = 7
+val appVersionName = "1.4.3"
+val appVersionCode = 8
 
 base.archivesName.set("WifiDataGuard-$appVersionName")
 

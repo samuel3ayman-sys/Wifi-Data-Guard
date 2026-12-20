@@ -141,6 +141,11 @@ object Store {
         get() = prefs.getLong("lastTotal", -1L)
         set(v) { prefs.edit().putLong("lastTotal", v).apply() }
 
+    /** result of the last REAL attempt to switch Wi-Fi off by itself: 0 = unknown, 1 = worked, -1 = refused */
+    var directState: Int
+        get() = prefs.getInt("directState", 0)
+        set(v) { prefs.edit().putInt("directState", v).apply() }
+
     var lastMobile: Long
         get() = prefs.getLong("lastMobile", -1L)
         set(v) { prefs.edit().putLong("lastMobile", v).apply() }

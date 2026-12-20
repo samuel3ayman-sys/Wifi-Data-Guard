@@ -42,7 +42,7 @@ jobs:
             if [ -z "${!v}" ]; then missing="$missing $v"; fi
           done
           if [ -n "$missing" ]; then
-            echo "::error::Missing GitHub secrets:$missing. Add all four under Settings > Secrets and variables > Actions > Repository secrets."
+            echo "::error::GitHub secrets not visible to this build:$missing. They must be REPOSITORY secrets in this repo (Settings > Secrets and variables > Actions > Secrets tab > Repository secrets), not Variables, Environment, Dependabot or Codespaces secrets."
             exit 1
           fi
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"

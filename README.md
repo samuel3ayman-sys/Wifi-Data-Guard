@@ -43,3 +43,6 @@ The signing key is NOT in the repo. Add these GitHub Secrets (Settings > Secrets
 - Past days/hours/top-apps results are cached, so Day / Month / Custom views open faster.
 - Accessibility: section headings, whole-row switches, 48dp chips, spoken names for chart bars and arrows.
 - Gradle build cache + parallel builds.
+
+## 1.4.3
+- Fixed: the "Change Wi-Fi connectivity" check no longer calls Wi-Fi itself, so the phone's permission pop-up can't loop. The check only reads what is known; Fix opens the permission page like the other permissions.
