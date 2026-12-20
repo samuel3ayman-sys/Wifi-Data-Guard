@@ -24,6 +24,9 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -132,7 +135,7 @@ fun DashboardScreen() {
 
         if (blocked) {
             SectionCard {
-                Text(tr("Internet is blocked", "الإنترنت محظور"), color = Pal.Red, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text(tr("Internet is blocked", "الإنترنت محظور"), color = Pal.Red, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.asHeading())
                 Text(
                     tr(
                         "The VPN block is active, so no app has internet. It releases itself when Wi-Fi disconnects or a new day starts.",
@@ -172,7 +175,7 @@ fun DashboardScreen() {
 
         if (missing.isNotEmpty()) {
             SectionCard {
-                Text(tr("Setup needed", "إعداد مطلوب"), color = Pal.Amber, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text(tr("Setup needed", "إعداد مطلوب"), color = Pal.Amber, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.asHeading())
                 Text(
                     tr(
                         "Alerts may not appear over other apps until these are allowed.",
@@ -458,7 +461,7 @@ private fun ChartCard(u: UsageState, s: AppSettings, exact: Boolean, tick: Int) 
     }
 
     SectionCard {
-        Text(tr("Usage", "الاستهلاك"), color = Pal.Text, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+        Text(tr("Usage", "الاستهلاك"), color = Pal.Text, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.asHeading())
         RangeControls(r)
 
         if (needsAccess) {
@@ -507,7 +510,7 @@ private fun TopAppsCard(exact: Boolean, tick: Int) {
     }
 
     SectionCard {
-        Text(tr("Top 5 apps", "أكثر 5 تطبيقات استهلاكاً"), color = Pal.Text, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+        Text(tr("Top 5 apps", "أكثر 5 تطبيقات استهلاكاً"), color = Pal.Text, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.asHeading())
         RangeControls(r)
 
         if (!exact) {
@@ -530,7 +533,10 @@ private fun TopAppsCard(exact: Boolean, tick: Int) {
 private fun NavRow(label: String, canNext: Boolean, onPrev: () -> Unit, onNext: () -> Unit, onTap: (() -> Unit)?) {
     val ar = Lang.isArabic()
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        TextButton(onClick = onPrev) { Text(if (ar) "\u203A" else "\u2039", fontSize = 26.sp, color = Pal.Cyan) }
+        TextButton(
+            onClick = onPrev,
+            modifier = Modifier.semantics { contentDescription = tr("Previous", "السابق") },
+        ) { Text(if (ar) "\u203A" else "\u2039", fontSize = 26.sp, color = Pal.Cyan) }
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
             Text(
                 label,
@@ -539,7 +545,11 @@ private fun NavRow(label: String, canNext: Boolean, onPrev: () -> Unit, onNext: 
                 modifier = if (onTap != null) Modifier.clickable { onTap() }.padding(8.dp) else Modifier.padding(8.dp),
             )
         }
-        TextButton(onClick = onNext, enabled = canNext) {
+        TextButton(
+            onClick = onNext,
+            enabled = canNext,
+            modifier = Modifier.semantics { contentDescription = tr("Next", "التالي") },
+        ) {
             Text(if (ar) "\u2039" else "\u203A", fontSize = 26.sp, color = if (canNext) Pal.Cyan else Pal.Muted)
         }
     }
@@ -575,7 +585,8 @@ private fun BarChart(bars: List<Bar>, s: AppSettings, colorByLimit: Boolean, sel
                 Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .clickable { onSelect(i) },
+                    .clickable(role = Role.Button, onClickLabel = tr("Show details", "عرض التفاصيل")) { onSelect(i) }
+                    .semantics(mergeDescendants = true) { contentDescription = "${b.detail}, ${formatShort(b.bytes)}" },
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Bottom,
             ) {
@@ -605,7 +616,7 @@ private fun BarChart(bars: List<Bar>, s: AppSettings, colorByLimit: Boolean, sel
 
 @Composable
 private fun AppRow(app: AppUsage, fraction: Float) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
         Box(
             Modifier
                 .size(38.dp)
@@ -780,7 +791,7 @@ private fun LimitEditor(
         Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(
                 onClick = { onStep(-50) },
-                modifier = Modifier.size(56.dp),
+                modifier = Modifier.size(56.dp).semantics { contentDescription = tr("Decrease by 50 MB", "إنقاص 50 ميجابايت") },
                 contentPadding = PaddingValues(0.dp),
                 shape = RoundedCornerShape(14.dp),
             ) { Text("\u2212", fontSize = 24.sp, color = Pal.Text) }
@@ -809,7 +820,7 @@ private fun LimitEditor(
 
             OutlinedButton(
                 onClick = { onStep(50) },
-                modifier = Modifier.size(56.dp),
+                modifier = Modifier.size(56.dp).semantics { contentDescription = tr("Increase by 50 MB", "زيادة 50 ميجابايت") },
                 contentPadding = PaddingValues(0.dp),
                 shape = RoundedCornerShape(14.dp),
             ) { Text("+", fontSize = 24.sp, color = Pal.Text) }

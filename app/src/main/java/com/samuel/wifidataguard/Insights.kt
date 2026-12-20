@@ -22,8 +22,22 @@ object Insights {
 
     private fun ms(d: LocalDate): Long = UsageEngine.dayStartMillis(d)
 
-    private fun bytes(ctx: Context, start: Long, end: Long): Long =
-        UsageEngine.wifiBytesBetween(ctx, start, end).coerceAtLeast(0L)
+    // Periods that ended more than 3 hours ago never change, so they are only asked once.
+    private val bytesCache = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    private val appsCache = object : LinkedHashMap<String, List<AppUsage>>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<AppUsage>>?): Boolean = size > 12
+    }
+
+    private fun settled(end: Long): Boolean = end <= System.currentTimeMillis() - 3L * 3_600_000L
+
+    private fun bytes(ctx: Context, start: Long, end: Long): Long {
+        val key = "$start-$end"
+        val canCache = settled(end)
+        if (canCache) bytesCache[key]?.let { return it }
+        val v = UsageEngine.wifiBytesBetween(ctx, start, end)
+        if (v >= 0 && canCache) bytesCache[key] = v
+        return v.coerceAtLeast(0L)
+    }
 
     /** 24 bars, one per hour of [date] */
     fun dayBars(ctx: Context, date: LocalDate): List<Bar> {
@@ -81,8 +95,18 @@ object Insights {
     }
 
     /** the apps that used the most Wi-Fi data between [start] and [end] */
-    @Suppress("DEPRECATION")
+    /** same as [queryTopApps], but remembers the result for periods that are already finished */
     fun topApps(ctx: Context, start: Long, end: Long, n: Int = 5): List<AppUsage> {
+        val key = "$start-$end-$n-${Lang.isArabic()}"
+        val canCache = settled(end)
+        if (canCache) synchronized(appsCache) { appsCache[key]?.let { return it } }
+        val result = queryTopApps(ctx, start, end, n)
+        if (canCache && result.isNotEmpty()) synchronized(appsCache) { appsCache[key] = result }
+        return result
+    }
+
+    @Suppress("DEPRECATION")
+    private fun queryTopApps(ctx: Context, start: Long, end: Long, n: Int): List<AppUsage> {
         val perUid = HashMap<Int, Long>()
         try {
             val nsm = ctx.getSystemService(Context.NETWORK_STATS_SERVICE) as NetworkStatsManager

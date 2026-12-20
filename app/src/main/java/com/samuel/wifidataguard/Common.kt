@@ -10,12 +10,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
@@ -33,6 +36,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -79,10 +85,13 @@ fun SectionCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.
     }
 }
 
+/** marks a title so screen readers can jump between sections */
+fun Modifier.asHeading(): Modifier = this.semantics { heading() }
+
 @Composable
 fun H1(text: String, sub: String? = null) {
     Column {
-        Text(text, color = Pal.Text, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        Text(text, color = Pal.Text, fontSize = 26.sp, fontWeight = FontWeight.Bold, modifier = Modifier.asHeading())
         if (sub != null) Text(sub, color = Pal.Muted, fontSize = 14.sp)
     }
 }
@@ -90,7 +99,7 @@ fun H1(text: String, sub: String? = null) {
 @Composable
 fun SectionTitle(text: String, sub: String? = null) {
     Column {
-        Text(text, color = Pal.Text, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+        Text(text, color = Pal.Text, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.asHeading())
         if (sub != null) Text(sub, color = Pal.Muted, fontSize = 12.sp)
     }
 }
@@ -103,7 +112,13 @@ fun ToggleRow(
     enabled: Boolean = true,
     onChange: (Boolean) -> Unit,
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Column(Modifier.weight(1f)) {
             Text(title, color = if (enabled) Pal.Text else Pal.Muted, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             Text(subtitle, color = Pal.Muted, fontSize = 13.sp)
@@ -111,7 +126,7 @@ fun ToggleRow(
         Spacer(Modifier.width(12.dp))
         Switch(
             checked = checked,
-            onCheckedChange = onChange,
+            onCheckedChange = null,
             enabled = enabled,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = Pal.OnAccent,
@@ -124,30 +139,38 @@ fun ToggleRow(
     }
 }
 
-/** A row of selectable chips (scrolls sideways if it does not fit). */
+/** A row of selectable chips (scrolls sideways if it does not fit). Each one has a 48dp touch target. */
 @Composable
 fun ChoiceChips(options: List<Pair<String, Int>>, selected: Int, onSelect: (Int) -> Unit) {
     Row(
         Modifier.horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         options.forEach { (label, value) ->
             val sel = value == selected
             Box(
                 Modifier
+                    .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(50))
-                    .background(if (sel) Pal.Cyan else Pal.CardAlt)
-                    .clickable { onSelect(value) }
-                    .padding(horizontal = 14.dp, vertical = 8.dp)
+                    .selectable(selected = sel, role = Role.RadioButton, onClick = { onSelect(value) }),
+                contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    label,
-                    color = if (sel) Pal.OnAccent else Pal.Text,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    softWrap = false,
-                )
+                Box(
+                    Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(if (sel) Pal.Cyan else Pal.CardAlt)
+                        .padding(horizontal = 14.dp, vertical = 8.dp)
+                ) {
+                    Text(
+                        label,
+                        color = if (sel) Pal.OnAccent else Pal.Text,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
             }
         }
     }

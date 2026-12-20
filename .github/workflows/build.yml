@@ -28,18 +28,32 @@ jobs:
         id: ver
         run: echo "name=$(grep -oP 'val appVersionName = "\K[^"]+' app/build.gradle.kts)" >> "$GITHUB_OUTPUT"
 
-      # Signing key is stored as a GitHub Secret, never in the repo.
-      - name: Restore signing key
+      # The signing key lives only in GitHub Secrets. The build stops here if anything is wrong.
+      - name: Restore and verify signing key
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
-            echo "KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
-            echo "Signing with the release key"
-          else
-            echo "No signing secrets found: using the debug key"
+          set -e
+          missing=""
+          for v in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [ -z "${!v}" ]; then missing="$missing $v"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing GitHub secrets:$missing. Add all four under Settings > Secrets and variables > Actions > Repository secrets."
+            exit 1
           fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          if ! keytool -list -keystore "$RUNNER_TEMP/release.jks" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" > /dev/null 2>&1; then
+            echo "::error::The key file could not be opened. Check KEYSTORE_PASSWORD and KEY_ALIAS and that KEYSTORE_BASE64 is the full text."
+            exit 1
+          fi
+          FP=$(keytool -list -v -keystore "$RUNNER_TEMP/release.jks" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" | grep -m1 "SHA256:" | sed 's/.*SHA256: *//' | tr -d ':' | tr 'A-F' 'a-f')
+          echo "KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          echo "KEY_FP=$FP" >> "$GITHUB_ENV"
+          echo "Signing key OK. SHA-256 fingerprint: $FP"
 
       - uses: gradle/actions/setup-gradle@v4
         with:
@@ -51,6 +65,20 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: gradle assembleRelease --no-daemon --stacktrace
+
+      # Proves the APK really carries your key. The same value must appear in every build.
+      - name: Verify the APK signature
+        run: |
+          set -e
+          APK=$(ls app/build/outputs/apk/release/*.apk | head -n1)
+          OUT=$("$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --print-certs "$APK")
+          APK_FP=$(echo "$OUT" | grep -m1 "certificate SHA-256 digest" | sed 's/.*: *//' | tr 'A-F' 'a-f')
+          echo "APK signed with SHA-256: $APK_FP"
+          if [ "$APK_FP" != "$KEY_FP" ]; then
+            echo "::error::The APK is NOT signed with your release key."
+            exit 1
+          fi
+          echo "APK signature matches your release key."
 
       - uses: actions/upload-artifact@v4
         with:

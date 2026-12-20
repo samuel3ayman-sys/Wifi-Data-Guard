@@ -37,3 +37,9 @@ The signing key is NOT in the repo. Add these GitHub Secrets (Settings > Secrets
 - "Change Wi-Fi connectivity" permission row (Dashboard setup list, Settings, Action tab) opens the page where it is allowed.
 - Notification shows only "used / limit" and the progress bar.
 - The usage chart and the top 5 apps each have their own 7 days / Day / Month / Custom selector.
+
+## 1.4.2
+- Build stops with a clear message if any signing secret is missing or wrong, and checks that the APK carries your key (fingerprint printed in the log).
+- Past days/hours/top-apps results are cached, so Day / Month / Custom views open faster.
+- Accessibility: section headings, whole-row switches, 48dp chips, spoken names for chart bars and arrows.
+- Gradle build cache + parallel builds.

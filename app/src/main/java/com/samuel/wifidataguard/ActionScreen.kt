@@ -12,6 +12,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -21,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -374,23 +376,27 @@ private fun MethodRow(
     onAction: () -> Unit = {},
     onSelect: () -> Unit,
 ) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .clickable { onSelect() }
-            .padding(vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        RadioButton(
-            selected = selected,
-            onClick = onSelect,
-            colors = RadioButtonDefaults.colors(selectedColor = Pal.Cyan, unselectedColor = Pal.Muted),
-        )
-        Column(Modifier.weight(1f)) {
-            Text(title, color = Pal.Text, fontWeight = FontWeight.Medium, fontSize = 15.sp)
-            Text(desc, color = Pal.Muted, fontSize = 12.sp)
-            if (status != null) Text(status, color = statusColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        // the option itself is one radio item for screen readers; its action button stays separate
+        Row(
+            Modifier
+                .weight(1f)
+                .heightIn(min = 48.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .selectable(selected = selected, role = Role.RadioButton, onClick = onSelect)
+                .padding(vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            RadioButton(
+                selected = selected,
+                onClick = null,
+                colors = RadioButtonDefaults.colors(selectedColor = Pal.Cyan, unselectedColor = Pal.Muted),
+            )
+            Column(Modifier.weight(1f)) {
+                Text(title, color = Pal.Text, fontWeight = FontWeight.Medium, fontSize = 15.sp)
+                Text(desc, color = Pal.Muted, fontSize = 12.sp)
+                if (status != null) Text(status, color = statusColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            }
         }
         if (actionLabel != null) {
             TextButton(onClick = onAction) { Text(actionLabel, color = Pal.Cyan) }
