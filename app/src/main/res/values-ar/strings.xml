@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">حارس بيانات الواي فاي</string>
-    <string name="accessibility_desc">يُستخدم فقط عند الوصول إلى حد الواي فاي: يفتح لوحة الواي فاي ويطفئ الواي فاي نيابةً عنك. لا يقرأ ولا يخزّن أي شيء.</string>
 </resources>

@@ -29,6 +29,7 @@ object OverlayAlert {
     private var statusView: TextView? = null
     private var cancelBtn: Button? = null
     private var unblockBtn: Button? = null
+    private var openBtn: Button? = null
     private var autoClose: Runnable? = null
 
     fun canShow(ctx: Context): Boolean = Settings.canDrawOverlays(ctx)
@@ -180,6 +181,12 @@ object OverlayAlert {
         }
         card.addView(unblock, LinearLayout.LayoutParams(-1, dp(app, 48)).apply { topMargin = dp(app, 12) })
 
+        val openWifi = button(tr("Open Wi-Fi settings", "فتح إعدادات الواي فاي"), accent, Pal.OnAccent.toArgb()).apply {
+            visibility = View.GONE
+            setOnClickListener { openWifiSettings(app) }
+        }
+        card.addView(openWifi, LinearLayout.LayoutParams(-1, dp(app, 48)).apply { topMargin = dp(app, 12) })
+
         val dismissButton = button(tr("Dismiss", "إغلاق"), 0, Pal.Text.toArgb(), outline = true).apply {
             setOnClickListener { dismiss() }
         }
@@ -201,6 +208,7 @@ object OverlayAlert {
         statusView = status
         cancelBtn = cancel
         unblockBtn = unblock
+        openBtn = openWifi
 
         // warnings close themselves after a while; the limit pop-up stays until you dismiss it
         if (!isMax) {
@@ -211,7 +219,7 @@ object OverlayAlert {
     }
 
     /** Update the text under the usage bar (called by the Enforcer). */
-    fun setStatus(text: String, pending: Boolean = false, showUnblock: Boolean = false) {
+    fun setStatus(text: String, pending: Boolean = false, showUnblock: Boolean = false, showOpenWifi: Boolean = false) {
         main.post {
             statusView?.let {
                 it.text = text
@@ -219,6 +227,7 @@ object OverlayAlert {
             }
             cancelBtn?.visibility = if (pending) View.VISIBLE else View.GONE
             unblockBtn?.visibility = if (showUnblock) View.VISIBLE else View.GONE
+            openBtn?.visibility = if (showOpenWifi) View.VISIBLE else View.GONE
         }
     }
 
@@ -235,6 +244,7 @@ object OverlayAlert {
         statusView = null
         cancelBtn = null
         unblockBtn = null
+        openBtn = null
         try {
             val wm = r.context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
             wm.removeView(r)

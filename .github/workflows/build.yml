@@ -22,7 +22,7 @@ jobs:
         run: |
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$SDKMANAGER" --licenses > /dev/null || true
-          "$SDKMANAGER" "platforms;android-34" "build-tools;34.0.0" "platform-tools"
+          "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0" "platform-tools"
 
       - name: Read app version
         id: ver
@@ -57,7 +57,7 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "8.9"
+          gradle-version: "8.13"
 
       - name: Build APK
         env:
@@ -66,21 +66,23 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: gradle assembleRelease --no-daemon --stacktrace
 
-      # Proves the APK really carries your key. The same value must appear in every build.
-      - name: Verify the APK signature
+      # Proves every APK really carries your key. The same value must appear in every build.
+      - name: Verify the APK signatures
         run: |
           set -e
-          APK=$(ls app/build/outputs/apk/release/*.apk | head -n1)
-          OUT=$("$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --print-certs "$APK")
-          APK_FP=$(echo "$OUT" | grep -m1 "certificate SHA-256 digest" | sed 's/.*: *//' | tr 'A-F' 'a-f')
-          echo "APK signed with SHA-256: $APK_FP"
-          if [ "$APK_FP" != "$KEY_FP" ]; then
-            echo "::error::The APK is NOT signed with your release key."
-            exit 1
-          fi
-          echo "APK signature matches your release key."
+          APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n1)
+          for APK in app/build/outputs/apk/*/release/*.apk; do
+            OUT=$("$APKSIGNER" verify --print-certs "$APK")
+            APK_FP=$(echo "$OUT" | grep -m1 "certificate SHA-256 digest" | sed 's/.*: *//' | tr 'A-F' 'a-f')
+            echo "$(basename "$APK") signed with SHA-256: $APK_FP"
+            if [ "$APK_FP" != "$KEY_FP" ]; then
+              echo "::error::$(basename "$APK") is NOT signed with your release key."
+              exit 1
+            fi
+          done
+          echo "All APK signatures match your release key."
 
       - uses: actions/upload-artifact@v4
         with:
           name: WifiDataGuard-${{ steps.ver.outputs.name }}
-          path: app/build/outputs/apk/release/*.apk
+          path: app/build/outputs/apk/*/release/*.apk

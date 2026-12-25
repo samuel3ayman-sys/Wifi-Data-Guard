@@ -69,7 +69,7 @@ class MonitorService : Service() {
         try {
             val f = IntentFilter(Intent.ACTION_SCREEN_ON)
             f.addAction(Intent.ACTION_USER_PRESENT)
-            registerReceiver(screenReceiver, f)
+            ContextCompat.registerReceiver(this, screenReceiver, f, ContextCompat.RECEIVER_NOT_EXPORTED)
         } catch (_: Exception) {
         }
     }

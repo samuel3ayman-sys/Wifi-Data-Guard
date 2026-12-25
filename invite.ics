@@ -1,0 +1,106 @@
+BEGIN:VCALENDAR
+METHOD:REQUEST
+PRODID:Microsoft Exchange Server 2010
+VERSION:2.0
+BEGIN:VTIMEZONE
+TZID:Egypt Standard Time
+BEGIN:STANDARD
+DTSTART:16010101T235959
+TZOFFSETFROM:+0300
+TZOFFSETTO:+0200
+RRULE:FREQ=YEARLY;INTERVAL=1;BYDAY=-1TH;BYMONTH=10
+END:STANDARD
+BEGIN:DAYLIGHT
+DTSTART:16010101T000000
+TZOFFSETFROM:+0200
+TZOFFSETTO:+0300
+RRULE:FREQ=YEARLY;INTERVAL=1;BYDAY=-1FR;BYMONTH=4
+END:DAYLIGHT
+END:VTIMEZONE
+BEGIN:VEVENT
+ORGANIZER;CN=Mariam Mikhael:mailto:mariam.mikhael@cchellenic.com
+ATTENDEE;ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=TRUE;CN=samuel2aym
+ an@gmail.com:mailto:samuel2ayman@gmail.com
+DESCRIPTION;LANGUAGE=en-US:Hi Samuel\,\n\nThank you for your interest in jo
+ ining Coca-Cola HBC.\n\nThis is to confirm your HR interview.\n\nMeeting i
+ nfo as below:\n\n\n  *\nDay: Sunday\, 20 Dec. 26\n  *\nTime: 3:30 PM Cairo
+  Time\n\n\nImportant Guidelines\n\n  *   Please ensure you are on time for
+  the interview.\n  *   Keep your camera on throughout the session.\n  *   
+ Choose a quiet environment with no disruptions.\n  *   Test your equipment
+  beforehand to avoid any technical issues.\n\n\n Best Regards\,\nMariam\n\
+ n\n_______________________________________________________________________
+ _________\nMicrosoft Teams meeting\nJoin: https://teams.microsoft.com/meet
+ /34110111757405?p=SzgDPNPJgPapUBGPng\nMeeting ID: 341 101 117 574 05\nPass
+ code: 5Uf2ea99\n________________________________\nNeed help?<https://aka.m
+ s/JoinTeamsMeeting?omkt=en-US> | System reference<https://teams.microsoft.
+ com/l/meetup-join/19%3ameeting_YmU3OGNjYWMtYjhmMy00YWM5LWFiMWUtNmM2ODk1Zjl
+ jNjY2%40thread.v2/0?context=%7b%22Tid%22%3a%227a67a070-8ce9-4692-b1af-bf78
+ 8306bc66%22%2c%22Oid%22%3a%22c9152184-a9d2-4f9c-b7ac-10b25a961750%22%7d>\n
+ For organizers: Meeting options<https://teams.microsoft.com/meetingOptions
+ /?organizerId=c9152184-a9d2-4f9c-b7ac-10b25a961750&tenantId=7a67a070-8ce9-
+ 4692-b1af-bf788306bc66&threadId=19_meeting_YmU3OGNjYWMtYjhmMy00YWM5LWFiMWU
+ tNmM2ODk1ZjljNjY2@thread.v2&messageId=0&language=en-US>\n_________________
+ _______________________________________________________________\n\n\n\nLEG
+ AL DISCLAIMER: This e-mail contains proprietary information some or all of
+  which may be legally privileged. It is for the intended recipient only. I
+ f an addressing or transmission error has misdirected this e-mail\, please
+  notify the author by replying to this e-mail. If you are not the intended
+  recipient you must not use\, disclose\, distribute\, copy\, or print this
+  e-mail.\n\nE-mail transmission cannot be guaranteed to be secure or error
+ -free as information could be intercepted\, corrupted\, lost\, destroyed\,
+  arrive late or incomplete\, or contain viruses. The sender therefore does
+  not accept liability for any errors or omissions in the contents of this 
+ message\, which arise as a result of e-mail transmission.\n\nFor informati
+ on about processing your personal information\, please read our Privacy Po
+ licy https://coca-colahellenic.com/en/privacy-notice and cookies notice ht
+ tps://www.coca-colahellenic.com/en/cookie-notice /\n\nP Please think of th
+ e environment before you print this message and any attachments.\n
+UID:040000008200E00074C5B7101A82E008000000007B20286FB08CDD01000000000000000
+ 0100000008DD97E27C1FBA6458F93F0804DE1389B
+SUMMARY;LANGUAGE=en-US:HR Interview - Samuel Ayman - Intern
+DTSTART;TZID=Egypt Standard Time:20261220T153000
+DTEND;TZID=Egypt Standard Time:20261220T154500
+CLASS:PUBLIC
+PRIORITY:5
+DTSTAMP:20261215T162214Z
+TRANSP:OPAQUE
+STATUS:CONFIRMED
+SEQUENCE:1
+LOCATION;LANGUAGE=en-US:Microsoft Teams Meeting
+X-MICROSOFT-CDO-APPT-SEQUENCE:1
+X-MICROSOFT-CDO-OWNERAPPTID:2125232180
+X-MICROSOFT-CDO-BUSYSTATUS:TENTATIVE
+X-MICROSOFT-CDO-INTENDEDSTATUS:BUSY
+X-MICROSOFT-CDO-ALLDAYEVENT:FALSE
+X-MICROSOFT-CDO-IMPORTANCE:1
+X-MICROSOFT-CDO-INSTTYPE:0
+X-MICROSOFT-ONLINEMEETINGINFORMATION:{"OnlineMeetingChannelId":null\,"Onlin
+ eMeetingProvider":3}
+X-MICROSOFT-SKYPETEAMSMEETINGURL:https://teams.microsoft.com/l/meetup-join/
+ 19%3ameeting_YmU3OGNjYWMtYjhmMy00YWM5LWFiMWUtNmM2ODk1ZjljNjY2%40thread.v2/
+ 0?context=%7b%22Tid%22%3a%227a67a070-8ce9-4692-b1af-bf788306bc66%22%2c%22O
+ id%22%3a%22c9152184-a9d2-4f9c-b7ac-10b25a961750%22%7d
+X-MICROSOFT-SCHEDULINGSERVICEUPDATEURL:https://api.scheduler.teams.microsof
+ t.com/teams/7a67a070-8ce9-4692-b1af-bf788306bc66/c9152184-a9d2-4f9c-b7ac-1
+ 0b25a961750/19_meeting_YmU3OGNjYWMtYjhmMy00YWM5LWFiMWUtNmM2ODk1ZjljNjY2@th
+ read.v2/0
+X-MICROSOFT-SKYPETEAMSPROPERTIES:{"cid":"19:meeting_YmU3OGNjYWMtYjhmMy00YWM
+ 5LWFiMWUtNmM2ODk1ZjljNjY2@thread.v2"\,"rid":0\,"mid":0\,"uid":null\,"priva
+ te":true\,"type":0}
+X-MICROSOFT-DONOTFORWARDMEETING:FALSE
+X-MICROSOFT-DISALLOW-COUNTER:FALSE
+X-MICROSOFT-REQUESTEDATTENDANCEMODE:DEFAULT
+X-MICROSOFT-ISRESPONSEREQUESTED:TRUE
+X-MICROSOFT-LOCATIONDISPLAYNAME:Microsoft Teams Meeting
+X-MICROSOFT-LOCATIONSOURCE:None
+X-MICROSOFT-LOCATIONS:[{"DisplayName":"Microsoft Teams Meeting"\,"LocationA
+ nnotation":""\,"LocationUri":""\,"LocationStreet":""\,"LocationCity":""\,"
+ LocationState":""\,"LocationCountry":""\,"LocationPostalCode":""\,"Locatio
+ nFullAddress":""}]
+BEGIN:VALARM
+DESCRIPTION:REMINDER
+TRIGGER;RELATED=START:-PT15M
+ACTION:DISPLAY
+END:VALARM
+END:VEVENT
+END:VCALENDAR

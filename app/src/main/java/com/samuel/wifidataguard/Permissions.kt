@@ -1,12 +1,11 @@
 package com.samuel.wifidataguard
 
-import android.app.AppOpsManager
+import android.app.AlarmManager
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
-import android.os.Process
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.core.app.NotificationManagerCompat
@@ -19,31 +18,8 @@ data class PermStatus(
 )
 
 object Permissions {
-    @Suppress("DEPRECATION")
-    private fun appOpAllowed(ctx: Context): Boolean {
-        return try {
-            val ops = ctx.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
-            val mode = ops.checkOpNoThrow("android:change_wifi_state", Process.myUid(), ctx.packageName)
-            mode == AppOpsManager.MODE_ALLOWED || mode == AppOpsManager.MODE_DEFAULT
-        } catch (_: Exception) {
-            true
-        }
-    }
-
-    /**
-     * Can the app switch Wi-Fi off by itself? This only READS what is known (the result of the last
-     * real attempt or Test, and the phone's permission record). It never touches Wi-Fi, so it can
-     * never make the phone show a permission pop-up.
-     */
-    fun wifiChangeAllowed(ctx: Context): Boolean = when (Store.directState) {
-        1 -> true
-        -1 -> false
-        else -> appOpAllowed(ctx)
-    }
-
-    /** Opens the page where the permission is switched on (the phone's own editor when it has one). */
+    /** Opens the page where the app's permissions are switched on (the phone's own editor when it has one). */
     fun openAppPermissions(c: Context) {
-        Store.directState = 0 // assume it will be allowed now; the next real attempt or Test shows the truth
         try {
             val i = Intent("miui.intent.action.APP_PERM_EDITOR")
                 .setClassName("com.miui.securitycenter", "com.miui.permcenter.permissions.PermissionsEditorActivity")
@@ -75,8 +51,6 @@ object Permissions {
 
     fun all(ctx: Context): List<PermStatus> {
         val list = mutableListOf<PermStatus>()
-        val s = Store.settings.value
-        val usesDirect = s.stopMethod == METHOD_DIRECT || (s.fallback && s.stopMethod != METHOD_NONE)
 
         list += PermStatus(
             tr("Usage access", "الوصول إلى الاستخدام"),
@@ -112,15 +86,15 @@ object Permissions {
             launch(c, Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${c.packageName}")))
         }
 
-        if (usesDirect) {
+        if (Build.VERSION.SDK_INT >= 31) {
+            val am = ctx.getSystemService(AlarmManager::class.java)
             list += PermStatus(
-                tr("Change Wi-Fi connectivity", "تغيير اتصال الواي فاي"),
-                tr(
-                    "Recommended: lets the app switch Wi-Fi off by itself at the limit. Without it the app can only open the Wi-Fi panel.",
-                    "موصى به: يسمح للتطبيق بإطفاء الواي فاي تلقائياً عند الحد. بدونه يستطيع التطبيق فتح لوحة الواي فاي فقط."
-                ),
-                wifiChangeAllowed(ctx)
-            ) { c -> openAppPermissions(c) }
+                tr("Alarms & reminders", "المنبهات والتذكيرات"),
+                tr("Keeps the usage checks on time while the phone sleeps.", "يُبقي فحوصات الاستهلاك في وقتها أثناء نوم الهاتف."),
+                am.canScheduleExactAlarms()
+            ) { c ->
+                launch(c, Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${c.packageName}")))
+            }
         }
 
         val pm = ctx.getSystemService(PowerManager::class.java)

@@ -66,9 +66,8 @@ fun ActionScreen() {
     val tick = rememberResumeTick()
     var vpnTick by remember { mutableIntStateOf(0) }
     val overlayOk = remember(tick) { OverlayAlert.canShow(ctx) }
-    val accessOk = remember(tick) { WifiAccessibilityService.isEnabled(ctx) }
     val vpnOk = remember(tick, vpnTick) { BlockVpnService.consentIntent(ctx) == null }
-    val directOk = remember(tick) { Permissions.wifiChangeAllowed(ctx) }
+    val direct by Store.direct.collectAsState()
 
     var pendingLevel by remember { mutableIntStateOf(Alerts.LEVEL_WARN) }
     var soundDialog by remember { mutableIntStateOf(0) } // 0 = closed, 1 = warning, 2 = limit
@@ -213,24 +212,24 @@ fun ActionScreen() {
                 selected = s.stopMethod == METHOD_DIRECT,
                 title = tr("Wi-Fi control (turn Wi-Fi off)", "التحكم في الواي فاي (إطفاء الواي فاي)"),
                 desc = tr(
-                    "Switches Wi-Fi off directly, no taps needed. Needs the \"Wi-Fi control\" permission to be allowed.",
-                    "يطفئ الواي فاي مباشرة دون أي ضغطات. يحتاج السماح بصلاحية \"التحكم في الواي فاي\"."
+                    "Switches Wi-Fi off by itself, no taps needed. Whether it works depends on your phone.",
+                    "يطفئ الواي فاي تلقائياً دون أي ضغطات. نجاحه يعتمد على هاتفك."
                 ),
-                status = if (directOk) tr("Allowed", "مسموح") else tr("Needs \"Change Wi-Fi connectivity\" permission", "يحتاج صلاحية \"تغيير اتصال الواي فاي\""),
-                statusColor = if (directOk) Pal.Green else Pal.Amber,
-                actionLabel = if (directOk) tr("Test", "اختبار") else tr("Allow", "السماح"),
-                onAction = { if (directOk) Enforcer.testDirect(ctx) else Permissions.openAppPermissions(ctx) },
+                status = when (direct) {
+                    1 -> tr("Works on this phone", "يعمل على هذا الهاتف")
+                    -1 -> tr("Refused by this phone", "رفضه هذا الهاتف")
+                    else -> tr("Not tested yet", "لم يُختبر بعد")
+                },
+                statusColor = when (direct) {
+                    1 -> Pal.Green
+                    -1 -> Pal.Red
+                    else -> Pal.Muted
+                },
+                actionLabel = tr("Test", "اختبار"),
+                onAction = { Enforcer.testDirect(ctx) },
+                secondaryLabel = if (direct == -1) tr("Permissions", "الصلاحيات") else null,
+                onSecondary = { Permissions.openAppPermissions(ctx) },
                 onSelect = { Store.updateSettings { it.copy(stopMethod = METHOD_DIRECT) } },
-            )
-            MethodRow(
-                selected = s.stopMethod == METHOD_ACCESS,
-                title = tr("Accessibility", "إمكانية الوصول"),
-                desc = tr("Opens the Wi-Fi panel and taps the Wi-Fi switch for you.", "يفتح لوحة الواي فاي ويضغط على مفتاح الواي فاي نيابةً عنك."),
-                status = if (accessOk) tr("Enabled", "مفعّل") else tr("Not enabled yet", "غير مفعّل بعد"),
-                statusColor = if (accessOk) Pal.Green else Pal.Amber,
-                actionLabel = if (accessOk) null else tr("Enable", "تفعيل"),
-                onAction = { Permissions.launch(ctx, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
-                onSelect = { Store.updateSettings { it.copy(stopMethod = METHOD_ACCESS) } },
             )
             MethodRow(
                 selected = s.stopMethod == METHOD_VPN,
@@ -258,8 +257,8 @@ fun ActionScreen() {
             ToggleRow(
                 title = tr("Try the other methods if it fails", "جرّب الطرق الأخرى إذا فشلت"),
                 subtitle = tr(
-                    "Order: Wi-Fi control, Accessibility, VPN block, open settings",
-                    "الترتيب: التحكم في الواي فاي، إمكانية الوصول، حظر VPN، فتح الإعدادات"
+                    "Order: Wi-Fi control, VPN block, open settings",
+                    "الترتيب: التحكم في الواي فاي، حظر VPN، فتح الإعدادات"
                 ),
                 checked = s.fallback,
                 enabled = s.stopMethod != METHOD_NONE,
@@ -374,6 +373,8 @@ private fun MethodRow(
     statusColor: Color = Pal.Muted,
     actionLabel: String? = null,
     onAction: () -> Unit = {},
+    secondaryLabel: String? = null,
+    onSecondary: () -> Unit = {},
     onSelect: () -> Unit,
 ) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -398,8 +399,13 @@ private fun MethodRow(
                 if (status != null) Text(status, color = statusColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             }
         }
-        if (actionLabel != null) {
-            TextButton(onClick = onAction) { Text(actionLabel, color = Pal.Cyan) }
+        Column(horizontalAlignment = Alignment.End) {
+            if (actionLabel != null) {
+                TextButton(onClick = onAction) { Text(actionLabel, color = Pal.Cyan) }
+            }
+            if (secondaryLabel != null) {
+                TextButton(onClick = onSecondary) { Text(secondaryLabel, color = Pal.Cyan) }
+            }
         }
     }
 }

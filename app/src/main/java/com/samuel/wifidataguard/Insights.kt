@@ -72,14 +72,14 @@ object Insights {
         when (uid) {
             NetworkStats.Bucket.UID_REMOVED -> return Triple(tr("Removed apps", "تطبيقات محذوفة"), null, null)
             NetworkStats.Bucket.UID_TETHERING -> return Triple(tr("Hotspot sharing", "مشاركة الإنترنت"), null, null)
-            0, 1000 -> return Triple(tr("Android system", "نظام أندرويد"), null, null)
         }
+        if (uid in 0..9999) return Triple(tr("Android system", "نظام أندرويد"), null, null)
         val pm = ctx.packageManager
         val pkg = try {
             pm.getPackagesForUid(uid)?.firstOrNull()
         } catch (_: Exception) {
             null
-        } ?: return Triple("UID $uid", null, null)
+        } ?: return Triple(tr("Other app", "تطبيق آخر"), null, null)
         return try {
             val info = pm.getApplicationInfo(pkg, 0)
             val label = pm.getApplicationLabel(info).toString()

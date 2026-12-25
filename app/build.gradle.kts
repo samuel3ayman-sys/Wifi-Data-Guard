@@ -4,23 +4,35 @@ plugins {
 }
 
 // change the version here only: it is used for the app, the About page and the APK file name
-val appVersionName = "1.4.3"
-val appVersionCode = 8
+val appVersionName = "1.5.0"
+val appVersionCode = 9
 
 base.archivesName.set("WifiDataGuard-$appVersionName")
 
 android {
     namespace = "com.samuel.wifidataguard"
-    compileSdk = 34
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.samuel.wifidataguard"
         minSdk = 26
-        // targetSdk 28 on purpose: apps targeting Android 10+ are not allowed to switch Wi-Fi off
-        // (WifiManager.setWifiEnabled always returns false). Targeting 28 keeps that "Wi-Fi control" working.
-        targetSdk = 28
         versionCode = appVersionCode
         versionName = appVersionName
+    }
+
+    // Two builds of the same app (same name, same key, they replace each other):
+    //  modern  = built for Android 16 (API 36)
+    //  classic = built for Android 9 (API 28): Android lets such apps switch Wi-Fi off by themselves
+    flavorDimensions += "target"
+    productFlavors {
+        create("modern") {
+            dimension = "target"
+            targetSdk = 36
+        }
+        create("classic") {
+            dimension = "target"
+            targetSdk = 28
+        }
     }
 
     // Release signing key comes from environment variables (GitHub Secrets in the workflow).

@@ -14,31 +14,25 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * Stops the Wi-Fi when the maximum limit is reached, using the method chosen in the Action tab
- * and (optionally) falling back to the other methods if it does not work.
+ * Acts when the maximum limit is reached, using the method chosen in the Action tab
+ * and (optionally) falling back to the next one if it does not work.
  */
 object Enforcer {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     @Volatile private var job: Job? = null
     @Volatile private var cancelled = false
 
-    fun methodName(m: Int): String = when (m) {
-        METHOD_DIRECT -> tr("Wi-Fi control", "التحكم في الواي فاي")
-        METHOD_ACCESS -> tr("Accessibility", "إمكانية الوصول")
-        METHOD_VPN -> tr("VPN block", "حظر VPN")
-        METHOD_OPEN -> tr("Open Wi-Fi settings", "فتح إعدادات الواي فاي")
-        else -> tr("Alert only", "تنبيه فقط")
-    }
+    /** what happened, and whether the user still has to switch Wi-Fi off by hand */
+    private data class Outcome(val text: String, val needsManual: Boolean)
 
     fun order(s: AppSettings): List<Int> {
         if (s.stopMethod == METHOD_NONE) return emptyList()
-        val all = listOf(METHOD_DIRECT, METHOD_ACCESS, METHOD_VPN, METHOD_OPEN)
+        val all = listOf(METHOD_DIRECT, METHOD_VPN, METHOD_OPEN)
         return if (s.fallback) listOf(s.stopMethod) + all.filter { it != s.stopMethod } else listOf(s.stopMethod)
     }
 
     fun cancel() {
         cancelled = true
-        WifiAccessibilityService.cancelRequest()
     }
 
     fun schedule(ctx: Context, s: AppSettings) {
@@ -55,7 +49,7 @@ object Enforcer {
                 }
                 var left = s.graceSeconds
                 while (left > 0 && !cancelled) {
-                    OverlayAlert.setStatus(tr("Stopping Wi-Fi in $left s...", "سيتم إيقاف الواي فاي خلال $left ث..."), pending = true)
+                    OverlayAlert.setStatus(tr("Acting in $left s...", "سيتم التنفيذ خلال $left ث..."), pending = true)
                     delay(1000)
                     left--
                 }
@@ -63,27 +57,25 @@ object Enforcer {
                     OverlayAlert.setStatus(tr("Cancelled. Wi-Fi stays on.", "تم الإلغاء. الواي فاي يبقى يعمل."))
                     return@launch
                 }
-                OverlayAlert.setStatus(tr("Stopping Wi-Fi...", "جارٍ إيقاف الواي فاي..."))
-                val result = runMethods(app, s, wm)
-                OverlayAlert.setStatus(result, showUnblock = BlockState.active.value)
+                val r = runMethods(app, s, wm)
+                OverlayAlert.setStatus(r.text, showUnblock = BlockState.active.value, showOpenWifi = r.needsManual)
             } catch (_: Exception) {
             }
         }
     }
 
-    private suspend fun runMethods(app: Context, s: AppSettings, wm: WifiManager): String {
+    private suspend fun runMethods(app: Context, s: AppSettings, wm: WifiManager): Outcome {
         for (m in order(s)) {
             when (m) {
-                METHOD_DIRECT -> if (tryDirect(wm)) return tr("Wi-Fi turned off.", "تم إطفاء الواي فاي.")
-                METHOD_ACCESS -> if (tryAccessibility(app, wm)) return tr("Wi-Fi turned off.", "تم إطفاء الواي فاي.")
-                METHOD_VPN -> if (tryVpn(app)) return tr("Internet blocked with VPN.", "تم حظر الإنترنت عبر VPN.")
+                METHOD_DIRECT -> if (tryDirect(wm)) return Outcome(tr("Wi-Fi turned off.", "تم إطفاء الواي فاي."), false)
+                METHOD_VPN -> if (tryVpn(app)) return Outcome(tr("Internet blocked with VPN.", "تم حظر الإنترنت عبر VPN."), false)
                 METHOD_OPEN -> {
                     openWifiSettings(app)
-                    return tr("Could not switch Wi-Fi off by itself. Turn it off in the Wi-Fi panel.", "تعذّر إطفاء الواي فاي تلقائياً. أطفئه من لوحة الواي فاي.")
+                    return Outcome(tr("Turn Wi-Fi off in the Wi-Fi panel.", "أطفئ الواي فاي من لوحة الواي فاي."), true)
                 }
             }
         }
-        return tr("Could not stop Wi-Fi automatically.", "تعذّر إيقاف الواي فاي تلقائياً.")
+        return Outcome(tr("Could not act automatically. Turn Wi-Fi off in the Wi-Fi settings.", "تعذّر التنفيذ تلقائياً. أطفئ الواي فاي من إعدادات الواي فاي."), true)
     }
 
     private suspend fun waitWifiOff(wm: WifiManager, ms: Long): Boolean {
@@ -96,6 +88,7 @@ object Enforcer {
         return false
     }
 
+    /** Asks Android to switch Wi-Fi off. The phone decides whether it allows this for this app. */
     private suspend fun tryDirect(wm: WifiManager): Boolean {
         @Suppress("DEPRECATION")
         val accepted = try {
@@ -104,16 +97,7 @@ object Enforcer {
             false
         }
         val ok = accepted && waitWifiOff(wm, 4000)
-        Store.directState = if (ok) 1 else -1
-        return ok
-    }
-
-    private suspend fun tryAccessibility(app: Context, wm: WifiManager): Boolean {
-        if (!WifiAccessibilityService.isEnabled(app)) return false
-        WifiAccessibilityService.requestDisable()
-        openWifiSettings(app)
-        val ok = waitWifiOff(wm, 12_000)
-        if (!ok) WifiAccessibilityService.cancelRequest()
+        Store.setDirect(if (ok) 1 else -1)
         return ok
     }
 
@@ -127,13 +111,11 @@ object Enforcer {
         return BlockState.active.value
     }
 
-    // ---------------- tests used by the Action tab ----------------
-
     private fun toast(app: Context, msg: String) {
         Handler(Looper.getMainLooper()).post { Toast.makeText(app, msg, Toast.LENGTH_LONG).show() }
     }
 
-    /** Switches Wi-Fi off for 3 seconds and back on, to check that "Wi-Fi control" works on this phone. */
+    /** Switches Wi-Fi off for 3 seconds and back on, to check that Wi-Fi control works on this phone. */
     fun testDirect(ctx: Context) {
         val app = ctx.applicationContext
         scope.launch {
@@ -143,14 +125,19 @@ object Enforcer {
                 return@launch
             }
             toast(app, tr("Testing: Wi-Fi will go off for 3 seconds...", "اختبار: سيُطفأ الواي فاي لمدة 3 ثوانٍ..."))
-            val ok = tryDirect(wm)
-            if (ok) {
+            if (tryDirect(wm)) {
                 delay(3000)
                 @Suppress("DEPRECATION")
                 try { wm.setWifiEnabled(true) } catch (_: Exception) {}
                 toast(app, tr("Wi-Fi control works on this phone.", "التحكم في الواي فاي يعمل على هذا الهاتف."))
             } else {
-                toast(app, tr("Blocked by the system. Allow 'Wi-Fi control' in the app's permissions, or use another method.", "تم المنع من النظام. اسمح بصلاحية 'التحكم في الواي فاي' للتطبيق أو استخدم طريقة أخرى."))
+                toast(
+                    app,
+                    tr(
+                        "The phone refused. Check the app's permissions for \"Change Wi-Fi connectivity\", or use VPN block / open settings instead.",
+                        "رفض الهاتف ذلك. تحقق من صلاحيات التطبيق لـ \"تغيير اتصال الواي فاي\" أو استخدم حظر VPN أو فتح الإعدادات."
+                    )
+                )
             }
         }
     }

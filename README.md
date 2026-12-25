@@ -10,7 +10,7 @@
 - Dashboard: usage ring, 7-day chart, monitoring switch, unblock button when VPN block is active.
 - Limits: type warning / maximum, press **Save limits**.
 - Action: alerts, pop-up, sounds (your limit.mp3 / max_limit.mp3 built in, or any sound/file from the phone),
-  stop method (Wi-Fi control / Accessibility / VPN block / open settings), wait time, repeat, preview buttons.
+  stop method (VPN block / open Wi-Fi settings), wait time, repeat, preview buttons.
 - Settings: light / dark / system, start on boot, permissions, Xiaomi tips, reset.
 
 ## 1.2 changes
@@ -46,3 +46,10 @@ The signing key is NOT in the repo. Add these GitHub Secrets (Settings > Secrets
 
 ## 1.4.3
 - Fixed: the "Change Wi-Fi connectivity" check no longer calls Wi-Fi itself, so the phone's permission pop-up can't loop. The check only reads what is known; Fix opens the permission page like the other permissions.
+
+## 1.5.0
+- Targets Android 16 (API 36); builds with AGP 8.13.2 + Gradle 8.13.
+- Removed the Accessibility method. Wi-Fi control stays, with a Test button that shows whether the phone allows it.
+- Two builds per release: `modern` (Android 16 target) and `classic` (Android 9 target, where Android lets apps switch Wi-Fi off). Same app, same key, they replace each other.
+- Stop methods: alert only, Wi-Fi control, VPN block, open Wi-Fi settings (the pop-up has an Open Wi-Fi settings button).
+- New "Alarms & reminders" permission row (needed on newer Android for on-time checks while the phone sleeps).

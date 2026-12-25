@@ -7,10 +7,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 const val METHOD_NONE = 0      // alert only
-const val METHOD_DIRECT = 1    // WifiManager.setWifiEnabled(false)  ("Wi-Fi control")
-const val METHOD_ACCESS = 2    // accessibility service taps the Wi-Fi switch
+const val METHOD_DIRECT = 1    // switch Wi-Fi off by itself ("Wi-Fi control")
+// 2 was "Accessibility". It was removed (see migration in Store.init).
 const val METHOD_VPN = 3       // local VPN that drops all traffic
-const val METHOD_OPEN = 4      // just open the Wi-Fi panel
+const val METHOD_OPEN = 4      // open the Wi-Fi panel so the user switches it off
 
 data class AppSettings(
     val warnMB: Int = 500,
@@ -53,8 +53,12 @@ object Store {
     private lateinit var prefs: SharedPreferences
     private val _settings = MutableStateFlow(AppSettings())
     private val _usage = MutableStateFlow(UsageState())
+    private val _direct = MutableStateFlow(0)
     val settings: StateFlow<AppSettings> = _settings.asStateFlow()
     val usage: StateFlow<UsageState> = _usage.asStateFlow()
+
+    /** result of the last REAL attempt to switch Wi-Fi off by itself: 0 = not tried, 1 = worked, -1 = refused */
+    val direct: StateFlow<Int> = _direct.asStateFlow()
     private var ready = false
 
     @Synchronized
@@ -74,7 +78,8 @@ object Store {
             maxSound = prefs.getString("maxSound", null),
             soundStream = prefs.getInt("soundStream", d.soundStream),
             repeatSound = prefs.getBoolean("repeatSound", d.repeatSound),
-            stopMethod = prefs.getInt("stopMethod", d.stopMethod),
+            // old installs may still hold the removed Accessibility method (2)
+            stopMethod = prefs.getInt("stopMethod", d.stopMethod).let { if (it == 2) METHOD_OPEN else it },
             fallback = prefs.getBoolean("fallback", d.fallback),
             graceSeconds = prefs.getInt("graceSeconds", d.graceSeconds),
             repeatMinutes = prefs.getInt("repeatMinutes", d.repeatMinutes),
@@ -93,6 +98,7 @@ object Store {
             bytes = prefs.getLong("bytes", 0L),
             history = history,
         )
+        _direct.value = prefs.getInt("directState", 0)
         ready = true
     }
 
@@ -136,15 +142,15 @@ object Store {
         _usage.value = u
     }
 
+    fun setDirect(v: Int) {
+        prefs.edit().putInt("directState", v).apply()
+        _direct.value = v
+    }
+
     // ---- engine internals (not shown in the UI) ----
     var lastTotal: Long
         get() = prefs.getLong("lastTotal", -1L)
         set(v) { prefs.edit().putLong("lastTotal", v).apply() }
-
-    /** result of the last REAL attempt to switch Wi-Fi off by itself: 0 = unknown, 1 = worked, -1 = refused */
-    var directState: Int
-        get() = prefs.getInt("directState", 0)
-        set(v) { prefs.edit().putInt("directState", v).apply() }
 
     var lastMobile: Long
         get() = prefs.getLong("lastMobile", -1L)
